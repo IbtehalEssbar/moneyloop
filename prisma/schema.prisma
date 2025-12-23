@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  
+}
+
+datasource db {
+  provider = "postgresql"
+  //url      = env("DATABASE_URL")
+ 
+}
+model User {
+  id           Int      @id @default(autoincrement())
+  clerkUserId  String   @unique
+  name         String?
+  email        String?
+  createdAt    DateTime @default(now())
+
+  groups               GroupMember[]
+  expensesPaid         Expense[]     @relation("PaidExpenses")
+  sentTransactions     Transaction[] @relation("FromUser")
+  receivedTransactions Transaction[] @relation("ToUser")
+
+  // Ajoutés : champs opposés pour les relations manquantes
+  createdGroups         Group[]                @relation("CreatedGroups")
+  expenseParticipations ExpenseParticipant[]
+}
+
+model Group {
+  id          Int      @id @default(autoincrement())
+  nomGrp      String
+  createdAt   DateTime @default(now())
+
+  createdById Int
+  createdBy   User @relation("CreatedGroups", fields: [createdById], references: [id], onDelete: Restrict)
+
+  members      GroupMember[]
+  expenses     Expense[]
+  transactions Transaction[]
+}
+
+model GroupMember {
+  id       Int       @id @default(autoincrement())
+  userId   Int
+  groupId  Int
+  joinedAt DateTime  @default(now())
+ 
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+}
+
+model Expense {
+  id        Int      @id @default(autoincrement())
+  titre     String
+  montant   Float
+  date      DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  groupId  Int
+  paidById Int
+
+  group  Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  paidBy User  @relation("PaidExpenses", fields: [paidById], references: [id], onDelete: Restrict)
+
+  participants ExpenseParticipant[]
+}
+
+model ExpenseParticipant {
+  id          Int    @id @default(autoincrement())
+  expenseId   Int
+  userId      Int
+  shareAmount Float
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, userId])
+}
+
+model Transaction {
+  id        Int      @id @default(autoincrement())
+  montant   Float
+  createdAt DateTime @default(now())
+
+  groupId     Int
+  fromUserId  Int
+  toUserId    Int
+
+  group    Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromUser User  @relation("FromUser", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser   User  @relation("ToUser", fields: [toUserId], references: [id], onDelete: Restrict)
+}
